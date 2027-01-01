@@ -1,22 +1,37 @@
 :root {
-  --bg: #f4f6f9;
+  /* 50% Sketch Notebook + 50% Clean Digital Hybrid Palette */
+  --bg-paper: #faf8f2;
+  --dot-color: #dcd6c8;
   --surface: #ffffff;
   --surface-alt: #f8fafc;
-  --border: #dce3ec;
+  --border-clean: #d5dde7;
+  --ink: #1e293b;
+  --ink-soft: #475569;
   --text: #0f172a;
-  --text-muted: #475569;
-  --primary: #1d4ed8;
-  --primary-hover: #1e40af;
+  --text-muted: #526071;
+  --primary: #2563eb;
+  --primary-hover: #1d4ed8;
   --primary-soft: #dbeafe;
-  --accent-soft: #fef3c7;
-  --accent-border: #f59e0b;
+  --marker-yellow: #fef08a;
+  --marker-yellow-soft: #fef9c3;
+  --accent-border: #d97706;
   --danger: #dc2626;
   --danger-soft: #fee2e2;
   --success: #15803d;
   --success-soft: #dcfce7;
-  --radius: 14px;
-  --radius-sm: 10px;
-  --shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
+
+  /* Clean radii (50%) vs Sketch hand-drawn radii (50%) */
+  --radius-clean: 10px;
+  --radius-sketch-lg: 22px 14px 20px 16px / 14px 22px 15px 20px;
+  --radius-sketch-md: 14px 10px 16px 11px / 11px 15px 10px 14px;
+  --radius-sketch-pill: 24px 18px 22px 16px / 16px 22px 18px 24px;
+
+  --shadow-ink: 4px 4px 0 var(--ink);
+  --shadow-ink-sm: 2.5px 2.5px 0 var(--ink);
+  --shadow-soft: 0 2px 8px rgba(15, 23, 42, 0.05);
+
+  --font-clean: -apple-system, BlinkMacSystemFont, "Segoe UI", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+  --font-sketch: "Gaegu", "Comic Sans MS", "Apple SD Gothic Neo", "Noto Sans KR", cursive, sans-serif;
 }
 
 * {
@@ -27,9 +42,12 @@ html,
 body {
   margin: 0;
   padding: 0;
-  background: var(--bg);
+  /* Sketch half: subtle warm dot-grid notebook paper */
+  background-color: var(--bg-paper);
+  background-image: radial-gradient(var(--dot-color) 1.1px, transparent 1.1px);
+  background-size: 20px 20px;
   color: var(--text);
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+  font-family: var(--font-clean);
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
 }
@@ -46,7 +64,7 @@ body {
   border: 0;
 }
 
-/* Header */
+/* Header: Clean layout bar + subtle hand-drawn ink bottom stroke */
 .app-header {
   position: sticky;
   top: 0;
@@ -57,8 +75,9 @@ body {
   justify-content: space-between;
   gap: 12px;
   padding: 12px 20px;
-  background: var(--surface);
-  border-bottom: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(6px);
+  border-bottom: 2px solid var(--ink);
 }
 
 .brand {
@@ -68,18 +87,22 @@ body {
 }
 
 .brand-icon {
-  border-radius: 8px;
+  border-radius: 10px 8px 12px 9px;
+  border: 2px solid var(--ink);
+  box-shadow: 2px 2px 0 var(--ink);
 }
 
 .brand h1 {
   margin: 0;
-  font-size: 1.15rem;
-  line-height: 1.2;
+  font-family: var(--font-sketch);
+  font-size: 1.55rem;
+  line-height: 1.05;
+  letter-spacing: 0.01em;
 }
 
 .subtitle {
-  margin: 0;
-  font-size: 0.8rem;
+  margin: 2px 0 0;
+  font-size: 0.78rem;
   color: var(--text-muted);
 }
 
@@ -90,14 +113,19 @@ body {
   flex-wrap: wrap;
 }
 
+/* Sketch badges: ink outline + slight organic pill shape */
 .status-pill {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 6px 12px;
-  border-radius: 999px;
-  font-size: 0.85rem;
-  font-weight: 600;
+  padding: 5px 13px;
+  border-radius: var(--radius-sketch-pill);
+  border: 1.75px solid var(--ink);
+  box-shadow: 2px 2px 0 var(--ink);
+  font-family: var(--font-sketch);
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.1;
 }
 
 .status-online {
@@ -106,23 +134,23 @@ body {
 }
 
 .status-offline {
-  background: var(--accent-soft);
-  color: #92400e;
+  background: var(--marker-yellow);
+  color: #78350f;
 }
 
 .offline-banner {
-  background: #fffbeb;
-  border-bottom: 1px solid #fcd34d;
+  background: var(--marker-yellow-soft);
+  border-bottom: 2px dashed var(--accent-border);
   color: #78350f;
   padding: 10px 20px;
   font-size: 0.9rem;
   font-weight: 500;
 }
 
-/* Sync Drawer */
+/* Sync Drawer: Clean structured interior + sketch divider */
 .sync-panel {
-  background: var(--surface-alt);
-  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+  border-bottom: 2px dashed var(--ink-soft);
   padding: 16px 20px;
 }
 
@@ -137,7 +165,8 @@ body {
 .sync-block h2,
 .sync-block h3 {
   margin: 0 0 6px;
-  font-size: 1rem;
+  font-family: var(--font-sketch);
+  font-size: 1.25rem;
 }
 
 .inline-form,
@@ -164,19 +193,20 @@ body {
 .workspace-grid {
   max-width: 1280px;
   margin: 0 auto;
-  padding: 18px 20px 40px;
+  padding: 20px 20px 44px;
   display: grid;
-  grid-template-columns: 340px 1fr;
-  gap: 18px;
+  grid-template-columns: 348px 1fr;
+  gap: 20px;
   align-items: start;
 }
 
+/* Sketch Half: Main container cards with organic ink outline & crisp offset shadow */
 .panel {
   background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow);
-  padding: 18px;
+  border: 2px solid var(--ink);
+  border-radius: var(--radius-sketch-lg);
+  box-shadow: var(--shadow-ink);
+  padding: 20px;
 }
 
 .panel-header {
@@ -188,40 +218,56 @@ body {
 
 .panel-header h2 {
   margin: 0;
-  font-size: 1.05rem;
+  font-family: var(--font-sketch);
+  font-size: 1.38rem;
+  line-height: 1.1;
+  background: linear-gradient(180deg, transparent 62%, var(--marker-yellow) 62%);
+  padding: 0 4px;
 }
 
 .count-badge,
 .progress-badge {
   background: var(--primary-soft);
-  color: var(--primary);
+  color: var(--primary-hover);
+  border: 1.5px solid var(--ink);
+  box-shadow: 2px 2px 0 var(--ink);
+  font-family: var(--font-sketch);
   font-weight: 700;
-  font-size: 0.82rem;
-  padding: 4px 10px;
-  border-radius: 999px;
+  font-size: 0.96rem;
+  padding: 3px 11px;
+  border-radius: var(--radius-sketch-pill);
+  white-space: nowrap;
 }
 
-/* Inputs & Buttons (Tablet-friendly >= 44px touch target) */
+/* Clean Half: Crisp modern inputs & selects for effortless usability */
 input[type="url"],
 input[type="text"],
 select {
   width: 100%;
   min-height: 44px;
   padding: 10px 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  font-size: 0.95rem;
+  border: 1.5px solid var(--border-clean);
+  border-radius: var(--radius-clean);
+  font-family: var(--font-clean);
+  font-size: 0.94rem;
   background: #ffffff;
   color: var(--text);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 input:focus,
-select:focus,
+select:focus {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+}
+
 button:focus-visible {
   outline: 2px solid var(--primary);
   outline-offset: 2px;
 }
 
+/* Buttons: Primary = Sketch tactile button; Secondary = Clean flat modern button */
 .btn {
   display: inline-flex;
   align-items: center;
@@ -229,42 +275,54 @@ button:focus-visible {
   gap: 6px;
   min-height: 44px;
   padding: 10px 14px;
-  border: 1px solid transparent;
-  border-radius: var(--radius-sm);
+  border: 1.5px solid transparent;
+  border-radius: var(--radius-clean);
+  font-family: var(--font-clean);
   font-size: 0.92rem;
   font-weight: 600;
   cursor: pointer;
-  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.06s ease;
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.08s ease, box-shadow 0.08s ease;
   user-select: none;
   touch-action: manipulation;
 }
 
-.btn:active {
-  transform: scale(0.98);
-}
-
 .btn:disabled {
-  opacity: 0.55;
+  opacity: 0.52;
   cursor: not-allowed;
 }
 
 .btn-primary {
   background: var(--primary);
   color: #ffffff;
+  border: 2px solid var(--ink);
+  border-radius: var(--radius-sketch-md);
+  box-shadow: var(--shadow-ink-sm);
 }
 
 .btn-primary:hover:not(:disabled) {
   background: var(--primary-hover);
+  transform: translate(-1px, -1px);
+  box-shadow: 3.5px 3.5px 0 var(--ink);
+}
+
+.btn-primary:active:not(:disabled) {
+  transform: translate(2px, 2px);
+  box-shadow: 0.5px 0.5px 0 var(--ink);
 }
 
 .btn-secondary {
   background: var(--surface-alt);
   color: var(--text);
-  border-color: var(--border);
+  border-color: var(--border-clean);
 }
 
 .btn-secondary:hover:not(:disabled) {
   background: #eef2f7;
+  border-color: #94a3b8;
+}
+
+.btn-secondary:active:not(:disabled) {
+  transform: scale(0.98);
 }
 
 .btn-danger-ghost {
@@ -299,22 +357,25 @@ button:focus-visible {
   min-height: 54px;
   min-width: 124px;
   padding: 12px 24px;
-  font-size: 1.05rem;
+  font-family: var(--font-sketch);
+  font-size: 1.3rem;
+  font-weight: 700;
 }
 
-/* Playlist Form & List */
+/* Playlist Form & Sketch Note Cards */
 .add-doc-form {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding-bottom: 14px;
-  border-bottom: 1px solid var(--border);
-  margin-bottom: 14px;
+  padding-bottom: 16px;
+  border-bottom: 2px dashed var(--border-clean);
+  margin-bottom: 16px;
 }
 
 .field-label {
   font-size: 0.88rem;
-  font-weight: 600;
+  font-weight: 700;
+  color: var(--ink);
 }
 
 .helper-text {
@@ -344,25 +405,29 @@ button:focus-visible {
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
 }
 
+/* Sketch-style sticky/index card for saved docs */
 .playlist-item {
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  padding: 12px;
-  background: var(--surface-alt);
+  border: 1.75px solid var(--ink);
+  border-radius: var(--radius-sketch-md);
+  box-shadow: 3px 3px 0 #cbd5e1;
+  padding: 12px 14px;
+  background: #fffdf8;
   cursor: pointer;
-  transition: border-color 0.15s ease, background-color 0.15s ease;
+  transition: transform 0.1s ease, box-shadow 0.1s ease, background-color 0.15s ease;
 }
 
 .playlist-item:hover {
-  border-color: #93c5fd;
+  transform: translate(-1px, -1px);
+  box-shadow: 4px 4px 0 #94a3b8;
 }
 
 .playlist-item.is-active {
-  border-color: var(--primary);
+  border-color: var(--ink);
   background: #eff6ff;
+  box-shadow: 3px 3px 0 var(--primary);
 }
 
 .playlist-item-title {
@@ -392,6 +457,9 @@ button:focus-visible {
   padding: 24px 12px;
   color: var(--text-muted);
   font-size: 0.92rem;
+  border: 1.5px dashed var(--border-clean);
+  border-radius: var(--radius-sketch-md);
+  background: #fdfcf9;
 }
 
 .empty-state-large {
@@ -410,8 +478,10 @@ button:focus-visible {
 
 .doc-title {
   margin: 0;
-  font-size: 1.25rem;
-  line-height: 1.3;
+  font-family: var(--font-sketch);
+  font-size: 1.65rem;
+  line-height: 1.15;
+  color: var(--ink);
 }
 
 .doc-meta {
@@ -427,6 +497,7 @@ button:focus-visible {
   margin-bottom: 12px;
 }
 
+/* Clean Modern Half: Control cards & segmented options stay sleek and structured */
 .controls-grid {
   display: grid;
   grid-template-columns: 1.35fr 1fr;
@@ -436,8 +507,9 @@ button:focus-visible {
 
 .control-card {
   background: var(--surface-alt);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
+  border: 1.5px solid var(--border-clean);
+  border-radius: var(--radius-clean);
+  box-shadow: var(--shadow-soft);
   padding: 12px;
 }
 
@@ -447,10 +519,11 @@ button:focus-visible {
 
 .control-label {
   display: block;
-  font-size: 0.84rem;
+  font-size: 0.82rem;
   font-weight: 700;
   color: var(--text-muted);
   margin-bottom: 8px;
+  letter-spacing: 0.01em;
 }
 
 .option-grid {
@@ -475,15 +548,21 @@ button:focus-visible {
   gap: 2px;
   min-height: 48px;
   padding: 8px 10px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
+  border: 1.5px solid var(--border-clean);
+  border-radius: var(--radius-clean);
   background: #ffffff;
   color: var(--text);
+  font-family: var(--font-clean);
   font-size: 0.88rem;
   font-weight: 600;
   cursor: pointer;
   text-align: center;
   touch-action: manipulation;
+  transition: border-color 0.14s ease, background-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.option-btn:hover {
+  border-color: #93c5fd;
 }
 
 .option-btn small {
@@ -496,16 +575,17 @@ button:focus-visible {
   border-color: var(--primary);
   background: var(--primary-soft);
   color: var(--primary-hover);
+  box-shadow: inset 0 0 0 1px var(--primary);
 }
 
 .option-btn[aria-checked="true"] small {
-  color: var(--primary);
+  color: var(--primary-hover);
 }
 
 .section-repeat-bar {
   margin-top: 12px;
   padding-top: 12px;
-  border-top: 1px dashed var(--border);
+  border-top: 1.5px dashed var(--border-clean);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -546,9 +626,9 @@ button:focus-visible {
   flex-wrap: wrap;
 }
 
-/* Script View */
+/* Script View: Clean typography + Sketch highlighter & A/B marker stamps */
 .script-section {
-  border-top: 1px solid var(--border);
+  border-top: 2px dashed var(--border-clean);
   padding-top: 14px;
 }
 
@@ -563,13 +643,16 @@ button:focus-visible {
 
 .script-header h3 {
   margin: 0;
-  font-size: 1rem;
+  font-family: var(--font-sketch);
+  font-size: 1.32rem;
+  background: linear-gradient(180deg, transparent 64%, var(--marker-yellow) 64%);
+  padding: 0 4px;
 }
 
 .segment-list {
   list-style: none;
   margin: 0;
-  padding: 0;
+  padding: 2px;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -583,36 +666,42 @@ button:focus-visible {
   align-items: start;
   gap: 10px;
   padding: 12px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border);
+  border-radius: var(--radius-clean);
+  border: 1.5px solid var(--border-clean);
   background: #ffffff;
   cursor: pointer;
-  transition: background-color 0.12s ease, border-color 0.12s ease;
+  transition: background-color 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
 }
 
 .segment-row:hover {
   border-color: #93c5fd;
 }
 
+/* Sketch marker highlight for A-B repeat range */
 .segment-row.in-repeat-range {
-  background: #fffbeb;
-  border-color: #fde68a;
+  background: var(--marker-yellow-soft);
+  border-color: #eab308;
+  border-style: dashed;
 }
 
+/* Active spoken line: clean readability + sketch ink emphasis */
 .segment-row.is-current {
   background: #eff6ff;
-  border-color: var(--primary);
-  box-shadow: inset 4px 0 0 var(--primary);
+  border: 2px solid var(--ink);
+  border-radius: var(--radius-sketch-md);
+  box-shadow: 3px 3px 0 var(--primary);
 }
 
 .segment-num {
-  font-size: 0.8rem;
+  font-family: var(--font-sketch);
+  font-size: 1rem;
   font-weight: 700;
   color: var(--text-muted);
   padding-top: 2px;
 }
 
 .segment-text {
+  font-family: var(--font-clean);
   font-size: 1rem;
   line-height: 1.65;
   word-break: keep-all;
@@ -620,25 +709,34 @@ button:focus-visible {
 
 .segment-ab {
   display: flex;
-  gap: 4px;
+  gap: 5px;
 }
 
+/* Sketch hand-drawn stamp chips for A / B range markers */
 .ab-chip {
   min-width: 34px;
   min-height: 34px;
-  border-radius: 8px;
-  border: 1px solid var(--border);
-  background: var(--surface-alt);
-  color: var(--text-muted);
-  font-size: 0.78rem;
+  border-radius: 52% 48% 55% 45% / 46% 54% 46% 54%;
+  border: 1.5px solid var(--ink-soft);
+  background: #fffdf8;
+  color: var(--ink-soft);
+  font-family: var(--font-sketch);
+  font-size: 0.96rem;
   font-weight: 700;
   cursor: pointer;
+  transition: transform 0.08s ease, background-color 0.12s ease;
+}
+
+.ab-chip:hover {
+  transform: rotate(-4deg);
+  border-color: var(--ink);
 }
 
 .ab-chip.is-selected {
-  background: var(--accent-border);
-  border-color: var(--accent-border);
-  color: #ffffff;
+  background: var(--marker-yellow);
+  border: 2px solid var(--ink);
+  box-shadow: 1.5px 1.5px 0 var(--ink);
+  color: var(--ink);
 }
 
 /* Tablet Portrait & Mobile Responsive Breakpoints */
