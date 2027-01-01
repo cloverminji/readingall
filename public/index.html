@@ -133,13 +133,39 @@
         <!-- Voice, Speed, Repeat Controls -->
         <div class="controls-grid">
           <div class="control-card">
-            <span class="control-label">목소리 선택 (오프라인 지원)</span>
+            <div class="control-label-row">
+              <span class="control-label">목소리 선택 (남녀 4종 · 오프라인 저장)</span>
+              <span id="ttsEngineBadge" class="engine-badge">기기 음성</span>
+            </div>
             <div id="voiceButtons" class="option-grid voice-grid" role="radiogroup" aria-label="목소리 선택"></div>
           </div>
 
           <div class="control-card">
             <span class="control-label">재생 빠르기 (3단계)</span>
             <div id="speedButtons" class="option-grid speed-grid" role="radiogroup" aria-label="재생 빠르기 선택"></div>
+          </div>
+
+          <div id="audioCacheCard" class="control-card control-card-wide audio-cache-card">
+            <div class="audio-cache-row">
+              <div>
+                <span class="control-label">오프라인 오디오 저장 (크롬·태블릿 남녀 목소리)</span>
+                <p id="audioCacheStatus" class="helper-text">오디오 저장 상태를 확인하는 중…</p>
+              </div>
+              <div class="audio-cache-actions">
+                <button id="saveVoiceAudioBtn" type="button" class="btn btn-secondary btn-small">
+                  현재 목소리 저장
+                </button>
+                <button id="saveAllVoicesAudioBtn" type="button" class="btn btn-primary btn-small">
+                  4개 목소리 모두 저장
+                </button>
+                <button id="cancelAudioSaveBtn" type="button" class="btn btn-danger-ghost" hidden>
+                  취소
+                </button>
+              </div>
+            </div>
+            <div id="audioProgressWrap" class="audio-progress-wrap" hidden>
+              <div id="audioProgressBar" class="audio-progress-bar" style="width: 0%"></div>
+            </div>
           </div>
 
           <div class="control-card control-card-wide">

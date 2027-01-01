@@ -526,6 +526,67 @@ button:focus-visible {
   letter-spacing: 0.01em;
 }
 
+.control-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.control-label-row .control-label {
+  margin-bottom: 0;
+}
+
+.engine-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: var(--radius-sketch-pill);
+  border: 1.5px solid var(--ink);
+  background: var(--marker-yellow-soft);
+  color: var(--ink);
+  font-family: var(--font-sketch);
+  font-size: 0.86rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.engine-badge.is-audio {
+  background: var(--success-soft);
+  color: var(--success);
+}
+
+.audio-cache-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.audio-cache-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.audio-progress-wrap {
+  margin-top: 10px;
+  height: 10px;
+  border-radius: 999px;
+  background: #e2e8f0;
+  border: 1.5px solid var(--ink);
+  overflow: hidden;
+}
+
+.audio-progress-bar {
+  height: 100%;
+  background: var(--primary);
+  transition: width 0.2s ease;
+}
+
 .option-grid {
   display: grid;
   gap: 8px;

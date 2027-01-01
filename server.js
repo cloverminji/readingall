@@ -5,6 +5,7 @@ import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { fetchGoogleDoc, GDocsError } from './lib/gdocs.js';
 import { SyncStore, SyncStoreError } from './lib/syncStore.js';
+import { getTtsStatus, synthesizeSpeech, TtsError } from './lib/tts.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -12,6 +13,31 @@ const __dirname = path.dirname(__filename);
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const DEFAULT_STORE_PATH = path.join(__dirname, 'data', 'sync-store.json');
 const MAX_BODY_BYTES = 5 * 1024 * 1024; // 5MB
+
+function loadDotEnv(envPath) {
+  try {
+    if (!fs.existsSync(envPath)) return;
+    const raw = fs.readFileSync(envPath, 'utf8');
+    for (const line of raw.split(/\r?\n/)) {
+      const trimmed = line.trim();
+      if (!trimmed || trimmed.startsWith('#')) continue;
+      const eq = trimmed.indexOf('=');
+      if (eq <= 0) continue;
+      const key = trimmed.slice(0, eq).trim();
+      let val = trimmed.slice(eq + 1).trim();
+      if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
+        val = val.slice(1, -1);
+      }
+      if (key && !(key in process.env)) {
+        process.env[key] = val;
+      }
+    }
+  } catch {
+    // Ignore .env parse errors
+  }
+}
+
+loadDotEnv(path.join(__dirname, '.env'));
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -125,6 +151,7 @@ function serveStaticFile(req, res, pathname) {
 export function createAppServer(options = {}) {
   const storePath = options.storePath || DEFAULT_STORE_PATH;
   const fetchImpl = options.fetchImpl || globalThis.fetch;
+  const env = options.env || process.env;
   const syncStore = new SyncStore(storePath);
 
   const server = http.createServer(async (req, res) => {
@@ -153,6 +180,34 @@ export function createAppServer(options = {}) {
         port,
         lanUrls: getLanUrls(port)
       });
+      return;
+    }
+
+    // TTS server status & voice list
+    if (pathname === '/api/tts/status' && req.method === 'GET') {
+      sendJson(res, 200, getTtsStatus(env));
+      return;
+    }
+
+    // Generate TTS audio (MP3/WAV) for offline storage and Chrome playback
+    if (pathname === '/api/tts' && req.method === 'POST') {
+      try {
+        const body = await readJsonBody(req);
+        const result = await synthesizeSpeech(body, { env, fetchImpl });
+        res.writeHead(200, {
+          'Content-Type': result.mimeType,
+          'Content-Length': result.audioBuffer.length,
+          'X-TTS-Provider': result.provider,
+          'Cache-Control': 'private, max-age=3600'
+        });
+        res.end(result.audioBuffer);
+      } catch (err) {
+        if (err instanceof TtsError) {
+          sendJson(res, err.status, { ok: false, code: err.code, error: err.message });
+        } else {
+          sendJson(res, err.status || 500, { ok: false, error: err.message || '음성 생성 중 오류가 발생했습니다.' });
+        }
+      }
       return;
     }
 

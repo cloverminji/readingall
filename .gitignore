@@ -1,6 +1,10 @@
 # Runtime sync data (contains personal playlist/documents)
 data/
 
+# Local secrets / API keys
+.env
+.env.local
+
 # OS & Editor files
 .DS_Store
 Thumbs.db

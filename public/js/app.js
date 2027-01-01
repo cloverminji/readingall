@@ -1,5 +1,9 @@
 import {
+  buildAudioCacheKey,
+  createBrowserAudioCache,
   createInitialWorkspace,
+  deleteAudioForDoc,
+  listCachedAudioKeys,
   loadWorkspace,
   saveWorkspace
 } from './db.js';
@@ -7,6 +11,7 @@ import {
   SPEED_OPTIONS,
   TtsPlayer,
   clampRepeatRange,
+  sanitizeTextForSpeech,
   segmentText
 } from './player.js';
 import {
@@ -50,8 +55,15 @@ const el = {
   stopBtn: document.getElementById('stopBtn'),
   nextBtn: document.getElementById('nextBtn'),
   playerMessage: document.getElementById('playerMessage'),
+  ttsEngineBadge: document.getElementById('ttsEngineBadge'),
   voiceButtons: document.getElementById('voiceButtons'),
   speedButtons: document.getElementById('speedButtons'),
+  audioCacheStatus: document.getElementById('audioCacheStatus'),
+  saveVoiceAudioBtn: document.getElementById('saveVoiceAudioBtn'),
+  saveAllVoicesAudioBtn: document.getElementById('saveAllVoicesAudioBtn'),
+  cancelAudioSaveBtn: document.getElementById('cancelAudioSaveBtn'),
+  audioProgressWrap: document.getElementById('audioProgressWrap'),
+  audioProgressBar: document.getElementById('audioProgressBar'),
   repeatModeButtons: document.getElementById('repeatModeButtons'),
   sectionRepeatBar: document.getElementById('sectionRepeatBar'),
   repeatStartSelect: document.getElementById('repeatStartSelect'),
@@ -66,11 +78,19 @@ let workspace = null;
 let syncTimer = null;
 let serverLanUrls = [];
 let lastRenderedDocId = null;
+let cachedAudioKeys = new Set();
+let audioDownloadController = null;
+
+const audioCache = createBrowserAudioCache();
 
 const player = new TtsPlayer({
+  audioCache,
   onStateChange(snapshot, error) {
     renderPlayerState(snapshot, error);
     persistPositionFromPlayer(snapshot);
+  },
+  onCacheUpdated() {
+    refreshAudioCacheIndex();
   }
 });
 
@@ -93,6 +113,7 @@ function updateNetworkUi() {
   el.networkBadge.classList.toggle('status-offline', !online);
   el.offlineBanner.hidden = online;
   el.syncNowBtn.disabled = !online;
+  renderAudioCacheUi(player.getSnapshot());
 }
 
 function updateSyncUi(statusMessage = null) {
@@ -141,13 +162,8 @@ async function persistWorkspace({ markDirty = true, triggerSync = true } = {}) {
 function persistPositionFromPlayer(snapshot) {
   const doc = getActiveDoc();
   if (!doc) return;
-  let changed = false;
   if (doc.lastSegmentIndex !== snapshot.currentIndex) {
     doc.lastSegmentIndex = snapshot.currentIndex;
-    changed = true;
-  }
-  if (changed) {
-    // Save locally immediately without spamming server on every sentence
     saveWorkspace(workspace);
   }
 }
@@ -245,6 +261,7 @@ function applyWorkspaceToPlayer() {
     doc.repeatStart = range.start;
     doc.repeatEnd = range.end;
     player.loadDocument(segments, {
+      docId: doc.docId,
       repeatStart: doc.repeatStart,
       repeatEnd: doc.repeatEnd,
       startIndex: doc.lastSegmentIndex || 0
@@ -253,6 +270,119 @@ function applyWorkspaceToPlayer() {
     player.loadDocument([]);
   }
   lastRenderedDocId = null;
+}
+
+function getSpeakableSegments(doc) {
+  if (!doc || !Array.isArray(doc.segments)) return [];
+  return doc.segments.map((s) => sanitizeTextForSpeech(s)).filter(Boolean);
+}
+
+function countCachedForDocVoice(doc, voiceId) {
+  const speakable = getSpeakableSegments(doc);
+  let cached = 0;
+  for (const text of speakable) {
+    if (cachedAudioKeys.has(buildAudioCacheKey(voiceId, text))) {
+      cached += 1;
+    }
+  }
+  return { cached, total: speakable.length };
+}
+
+async function refreshAudioCacheIndex() {
+  cachedAudioKeys = await listCachedAudioKeys();
+  const hasAny = cachedAudioKeys.size > 0;
+  if (hasAny && !player.hasOfflineCachedAudio) {
+    player.configureServerAudio({
+      configured: player.serverAudioConfigured,
+      provider: player.serverAudioProvider,
+      voices: player.serverVoiceOptions,
+      hasCachedAudio: true
+    });
+  }
+  renderAudioCacheUi(player.getSnapshot());
+  renderVoiceAndSpeedControls(player.getSnapshot());
+}
+
+function renderAudioCacheUi(snapshot) {
+  const doc = getActiveDoc();
+  if (!doc) return;
+
+  const isDownloading = Boolean(audioDownloadController);
+  el.cancelAudioSaveBtn.hidden = !isDownloading;
+
+  if (snapshot.audioModeActive) {
+    const providerLabel = snapshot.serverAudioProvider
+      ? `${snapshot.serverAudioProvider.toUpperCase()} 오디오`
+      : '저장된 오디오';
+    el.ttsEngineBadge.textContent = providerLabel;
+    el.ttsEngineBadge.classList.add('is-audio');
+  } else {
+    el.ttsEngineBadge.textContent = '기기 기본 음성';
+    el.ttsEngineBadge.classList.remove('is-audio');
+  }
+
+  const canGenerate = snapshot.serverAudioConfigured && navigator.onLine && !isDownloading;
+  el.saveVoiceAudioBtn.disabled = !canGenerate;
+  el.saveAllVoicesAudioBtn.disabled = !canGenerate;
+
+  if (isDownloading) return;
+
+  el.audioProgressWrap.hidden = true;
+
+  if (!snapshot.serverAudioConfigured && cachedAudioKeys.size === 0) {
+    el.audioCacheStatus.textContent =
+      '오디오 생성 API 키가 미설정 상태입니다. Netlify 환경변수(또는 로컬 .env)에 GOOGLE_TTS_API_KEY / GEMINI_API_KEY / OPENAI_API_KEY 중 하나를 추가하면 크롬에서도 4개 남녀 오디오 생성·오프라인 저장이 활성화됩니다.';
+    return;
+  }
+
+  const currentStats = countCachedForDocVoice(doc, snapshot.voiceId);
+  const fullVoiceCount = snapshot.voiceOptions.filter((v) => {
+    const st = countCachedForDocVoice(doc, v.id);
+    return st.total > 0 && st.cached === st.total;
+  }).length;
+
+  const voiceLabel = snapshot.voiceOptions.find((v) => v.id === snapshot.voiceId)?.label || '현재 목소리';
+  el.audioCacheStatus.textContent = `${voiceLabel}: ${currentStats.cached}/${currentStats.total}문장 오프라인 저장됨 · 전체 ${snapshot.voiceOptions.length}개 목소리 중 ${fullVoiceCount}개 완료`;
+}
+
+async function startAudioDownload(voiceIds) {
+  const doc = getActiveDoc();
+  if (!doc || audioDownloadController) return;
+
+  audioDownloadController = new AbortController();
+  el.audioProgressWrap.hidden = false;
+  el.audioProgressBar.style.width = '0%';
+  el.cancelAudioSaveBtn.hidden = false;
+  el.saveVoiceAudioBtn.disabled = true;
+  el.saveAllVoicesAudioBtn.disabled = true;
+  el.audioCacheStatus.textContent = '오프라인 오디오를 생성하는 중…';
+
+  try {
+    const result = await player.pregenerateDocumentAudio(doc.segments, voiceIds, {
+      docId: doc.docId,
+      signal: audioDownloadController.signal,
+      onProgress({ completed, total }) {
+        const pct = total > 0 ? Math.round((completed / total) * 100) : 100;
+        el.audioProgressBar.style.width = `${pct}%`;
+        el.audioCacheStatus.textContent = `오프라인 오디오 생성·저장 중… (${completed} / ${total}문장, ${pct}%)`;
+      }
+    });
+    audioDownloadController = null;
+    await refreshAudioCacheIndex();
+    setMessage(
+      el.playerMessage,
+      `오프라인 오디오 저장 완료 (신규 생성 ${result.generated}개, 기존 캐시 ${result.skipped}개)`,
+      'success'
+    );
+  } catch (err) {
+    audioDownloadController = null;
+    await refreshAudioCacheIndex();
+    if (err?.name === 'AbortError') {
+      setMessage(el.playerMessage, '오프라인 오디오 저장을 취소했습니다. 저장된 문장은 그대로 유지됩니다.');
+    } else {
+      setMessage(el.playerMessage, `오디오 저장 오류: ${err.message}`, 'error');
+    }
+  }
 }
 
 function renderPlaylist() {
@@ -316,7 +446,8 @@ function renderPlaylist() {
 }
 
 function renderVoiceAndSpeedControls(snapshot) {
-  // Voice buttons (3~5 options)
+  const doc = getActiveDoc();
+
   el.voiceButtons.innerHTML = '';
   for (const voiceOpt of snapshot.voiceOptions) {
     const btn = document.createElement('button');
@@ -324,7 +455,20 @@ function renderVoiceAndSpeedControls(snapshot) {
     btn.className = 'option-btn';
     btn.setAttribute('role', 'radio');
     btn.setAttribute('aria-checked', String(voiceOpt.id === snapshot.voiceId));
-    btn.innerHTML = `<span>${escapeHtml(voiceOpt.label)}</span><small>${escapeHtml(voiceOpt.detail)}</small>`;
+
+    let subLabel = voiceOpt.detail || '';
+    if (voiceOpt.isServerAudio && doc) {
+      const st = countCachedForDocVoice(doc, voiceOpt.id);
+      if (st.total > 0 && st.cached === st.total) {
+        subLabel = '오프라인 저장 완료';
+      } else if (st.cached > 0) {
+        subLabel = `${st.cached}/${st.total} 저장됨`;
+      } else {
+        subLabel = snapshot.serverAudioConfigured ? '재생 시 자동 저장' : '미저장';
+      }
+    }
+
+    btn.innerHTML = `<span>${escapeHtml(voiceOpt.label)}</span><small>${escapeHtml(subLabel)}</small>`;
     btn.addEventListener('click', () => {
       player.setVoice(voiceOpt.id);
       workspace.settings.voiceId = voiceOpt.id;
@@ -333,7 +477,6 @@ function renderVoiceAndSpeedControls(snapshot) {
     el.voiceButtons.appendChild(btn);
   }
 
-  // Speed buttons (3 options)
   el.speedButtons.innerHTML = '';
   for (const spd of SPEED_OPTIONS) {
     const btn = document.createElement('button');
@@ -439,7 +582,6 @@ function renderScriptList(doc, snapshot) {
     });
   }
 
-  // Update active & A-B highlights cleanly
   const rows = el.segmentList.querySelectorAll('.segment-row');
   rows.forEach((row) => {
     const idx = Number(row.dataset.index);
@@ -476,23 +618,30 @@ function renderPlayerState(snapshot, error = null) {
   el.segmentCounter.textContent =
     snapshot.totalSegments > 0 ? `${snapshot.currentIndex + 1} / ${snapshot.totalSegments}` : '0 / 0';
 
-  el.playPauseBtn.textContent = snapshot.isPlaying ? '일시정지' : '재생';
+  if (snapshot.isLoadingAudio) {
+    el.playPauseBtn.textContent = '음성 생성 중…';
+  } else {
+    el.playPauseBtn.textContent = snapshot.isPlaying ? '일시정지' : '재생';
+  }
   el.playPauseBtn.disabled = !snapshot.supported || snapshot.totalSegments === 0;
   el.prevBtn.disabled = snapshot.totalSegments === 0;
   el.nextBtn.disabled = snapshot.totalSegments === 0;
   el.stopBtn.disabled = snapshot.totalSegments === 0;
 
   if (!snapshot.supported) {
-    setMessage(el.playerMessage, '현재 브라우저에서는 Web Speech 음성 합성을 지원하지 않습니다.', 'error');
+    setMessage(el.playerMessage, '현재 브라우저에서는 음성 재생을 지원하지 않습니다.', 'error');
   } else if (error) {
-    setMessage(el.playerMessage, `음성 재생 오류(${error})가 발생했습니다. 다른 목소리를 선택해 보세요.`, 'error');
-  } else {
+    setMessage(el.playerMessage, `음성 재생 오류: ${error}`, 'error');
+  } else if (snapshot.notice) {
+    setMessage(el.playerMessage, snapshot.notice);
+  } else if (!audioDownloadController) {
     setMessage(el.playerMessage, '');
   }
 
   renderScriptList(doc, snapshot);
   renderVoiceAndSpeedControls(snapshot);
   renderRepeatControls(snapshot);
+  renderAudioCacheUi(snapshot);
 }
 
 function renderAll() {
@@ -605,6 +754,8 @@ async function removeDocument(docId) {
   if (workspace.activeDocId === docId) {
     workspace.activeDocId = workspace.playlist[0]?.docId || null;
   }
+  await deleteAudioForDoc(docId);
+  await refreshAudioCacheIndex();
   applyWorkspaceToPlayer();
   renderAll();
   await persistWorkspace({ markDirty: true, triggerSync: true });
@@ -613,6 +764,7 @@ async function removeDocument(docId) {
 function bindEvents() {
   window.addEventListener('online', () => {
     updateNetworkUi();
+    fetchTtsStatus();
     syncWithServer({ quiet: true });
   });
   window.addEventListener('offline', () => {
@@ -683,6 +835,19 @@ function bindEvents() {
   el.prevBtn.addEventListener('click', () => player.prev());
   el.nextBtn.addEventListener('click', () => player.next());
 
+  el.saveVoiceAudioBtn.addEventListener('click', () => {
+    startAudioDownload([player.voiceId]);
+  });
+
+  el.saveAllVoicesAudioBtn.addEventListener('click', () => {
+    const allIds = player.voiceOptions.map((v) => v.id);
+    startAudioDownload(allIds);
+  });
+
+  el.cancelAudioSaveBtn.addEventListener('click', () => {
+    audioDownloadController?.abort();
+  });
+
   el.repeatModeButtons.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-repeat-mode]');
     if (!btn) return;
@@ -735,12 +900,43 @@ async function fetchServerInfo() {
   }
 }
 
+async function fetchTtsStatus() {
+  const hasCached = cachedAudioKeys.size > 0;
+  if (!navigator.onLine) {
+    if (hasCached) {
+      player.configureServerAudio({ configured: false, hasCachedAudio: true });
+    }
+    return;
+  }
+
+  try {
+    const res = await fetch('/api/tts/status', { cache: 'no-store' });
+    if (res.ok) {
+      const data = await res.json();
+      player.configureServerAudio({
+        configured: Boolean(data.configured),
+        provider: data.provider || null,
+        voices: data.voices || null,
+        hasCachedAudio: hasCached
+      });
+      if (workspace && player.voiceOptions.some((v) => v.id === workspace.settings.voiceId)) {
+        player.voiceId = workspace.settings.voiceId;
+      }
+      renderAll();
+    }
+  } catch {
+    if (hasCached) {
+      player.configureServerAudio({ configured: false, hasCachedAudio: true });
+    }
+  }
+}
+
 async function registerServiceWorker() {
   if (!('serviceWorker' in navigator)) return;
   try {
     await navigator.serviceWorker.register('/sw.js', { scope: '/' });
   } catch {
-    // Service worker registration may fail on non-HTTPS remote origins; localhost works cleanly
+    // Service worker registration may fail on non-HTTPS remote origins
   }
 }
 
@@ -756,6 +952,8 @@ async function init() {
   updateNetworkUi();
   bindEvents();
   registerServiceWorker();
+
+  cachedAudioKeys = await listCachedAudioKeys();
 
   const saved = await loadWorkspace();
   const urlParams = new URLSearchParams(window.location.search);
@@ -778,11 +976,14 @@ async function init() {
     await saveWorkspace(workspace);
   }
 
+  if (cachedAudioKeys.size > 0) {
+    player.configureServerAudio({ configured: false, hasCachedAudio: true });
+  }
   player.refreshVoices();
   applyWorkspaceToPlayer();
   renderAll();
 
-  await fetchServerInfo();
+  await Promise.all([fetchServerInfo(), fetchTtsStatus()]);
   if (navigator.onLine) {
     await syncWithServer({ quiet: !preferRemoteOnSwitch, preferRemoteOnSwitch });
   }
