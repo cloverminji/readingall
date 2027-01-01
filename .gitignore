@@ -1,0 +1,9 @@
+# Runtime sync data (contains personal playlist/documents)
+data/
+
+# OS & Editor files
+.DS_Store
+Thumbs.db
+*.tmp
+*.log
+node_modules/

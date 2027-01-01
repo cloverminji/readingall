@@ -1,0 +1,19 @@
+{
+  "name": "ReadingAll — 구글 Docs 문서 읽어주기",
+  "short_name": "ReadingAll",
+  "description": "구글 Docs 링크 기반 오프라인 문서 읽어주기 웹서비스",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f4f6f9",
+  "theme_color": "#1d4ed8",
+  "lang": "ko",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#1d4ed8" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <title>ReadingAll — 구글 Docs 문서 읽어주기</title>
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="app-header">
+    <div class="brand">
+      <img src="/icon.svg" alt="" class="brand-icon" width="32" height="32" />
+      <div>
+        <h1>ReadingAll</h1>
+        <p class="subtitle">구글 Docs 오프라인 문서 읽어주기</p>
+      </div>
+    </div>
+
+    <div class="header-actions">
+      <span id="networkBadge" class="status-pill status-online" role="status" aria-live="polite">
+        온라인
+      </span>
+      <button id="toggleSyncBtn" type="button" class="btn btn-secondary" aria-expanded="false" aria-controls="syncPanel">
+        기기 동기화 · <strong id="headerSyncCode">-</strong>
+      </button>
+    </div>
+  </header>
+
+  <div id="offlineBanner" class="offline-banner" hidden role="status">
+    오프라인 상태입니다. 기기에 저장된 재생목록 재생과 목소리·빠르기·구간/전체 반복 변경이 정상 동작합니다.
+  </div>
+
+  <!-- Cross-device Sync Drawer (No Signup Required) -->
+  <section id="syncPanel" class="sync-panel" hidden aria-label="기기 간 동기화 설정">
+    <div class="sync-panel-inner">
+      <div class="sync-block">
+        <h2>회원가입 없는 기기 간 동기화</h2>
+        <p class="helper-text">
+          태블릿과 다른 기기에서 같은 동기화 코드를 입력하거나 연결 링크를 열면 재생목록이 동기화됩니다.
+        </p>
+        <form id="syncCodeForm" class="inline-form">
+          <label for="syncCodeInput" class="sr-only">동기화 코드</label>
+          <input
+            id="syncCodeInput"
+            type="text"
+            maxlength="32"
+            autocomplete="off"
+            placeholder="동기화 코드 입력 (예: READ-7K3M9P)"
+          />
+          <button type="submit" class="btn btn-primary">코드 연결</button>
+          <button id="syncNowBtn" type="button" class="btn btn-secondary">지금 동기화</button>
+        </form>
+        <p id="syncStatusText" class="sync-meta" role="status" aria-live="polite"></p>
+      </div>
+
+      <div class="sync-block">
+        <h3>태블릿 연결 링크</h3>
+        <div class="share-link-row">
+          <input id="syncShareUrl" type="text" readonly aria-label="태블릿 동기화 링크" />
+          <button id="copySyncUrlBtn" type="button" class="btn btn-secondary">링크 복사</button>
+        </div>
+        <p id="lanHintText" class="helper-text"></p>
+      </div>
+    </div>
+  </section>
+
+  <main class="workspace-grid">
+    <!-- Left Sidebar: Google Docs Playlist -->
+    <aside class="panel playlist-panel" aria-label="구글 Docs 재생목록">
+      <div class="panel-header">
+        <h2>재생목록</h2>
+        <span id="playlistCount" class="count-badge">0개 저장됨</span>
+      </div>
+
+      <form id="addDocForm" class="add-doc-form" novalidate>
+        <label for="gdocUrlInput" class="field-label">구글 Docs 링크 등록</label>
+        <input
+          id="gdocUrlInput"
+          type="url"
+          required
+          placeholder="https://docs.google.com/document/d/..."
+          autocomplete="off"
+        />
+        <button id="addDocBtn" type="submit" class="btn btn-primary btn-full">
+          문서 불러오기 및 오프라인 저장
+        </button>
+        <p class="helper-text">
+          공유 설정이 <strong>링크가 있는 모든 사용자(뷰어)</strong>인 구글 Docs 링크 2~3개를 등록해 오프라인으로 들을 수 있습니다.
+        </p>
+        <p id="addDocMessage" class="form-message" role="alert" aria-live="polite"></p>
+      </form>
+
+      <ul id="playlistList" class="playlist-list" aria-label="저장된 문서 목록"></ul>
+      <div id="playlistEmpty" class="empty-state">
+        등록된 구글 Docs가 없습니다.<br />
+        위 입력창에 구글 Docs 링크를 붙여넣어 시작하세요.
+      </div>
+    </aside>
+
+    <!-- Right Main Pane: Player Controls + Read-only Script -->
+    <section class="panel player-panel" aria-label="음성 재생 및 문서 보기">
+      <div id="noDocSelected" class="empty-state empty-state-large">
+        재생할 문서를 왼쪽 재생목록에서 선택하거나 새 구글 Docs 링크를 등록해 주세요.
+      </div>
+
+      <div id="playerContainer" hidden>
+        <div class="doc-header">
+          <div>
+            <h2 id="activeDocTitle" class="doc-title">-</h2>
+            <p id="activeDocMeta" class="doc-meta">-</p>
+          </div>
+          <span id="segmentCounter" class="progress-badge">0 / 0</span>
+        </div>
+
+        <!-- Primary Transport Controls -->
+        <div class="transport-bar" role="group" aria-label="재생 제어">
+          <button id="prevBtn" type="button" class="btn btn-secondary btn-lg">이전 문장</button>
+          <button id="playPauseBtn" type="button" class="btn btn-primary btn-xl">재생</button>
+          <button id="stopBtn" type="button" class="btn btn-secondary btn-lg">정지</button>
+          <button id="nextBtn" type="button" class="btn btn-secondary btn-lg">다음 문장</button>
+        </div>
+
+        <p id="playerMessage" class="form-message" role="status" aria-live="polite"></p>
+
+        <!-- Voice, Speed, Repeat Controls -->
+        <div class="controls-grid">
+          <div class="control-card">
+            <span class="control-label">목소리 선택 (오프라인 지원)</span>
+            <div id="voiceButtons" class="option-grid voice-grid" role="radiogroup" aria-label="목소리 선택"></div>
+          </div>
+
+          <div class="control-card">
+            <span class="control-label">재생 빠르기 (3단계)</span>
+            <div id="speedButtons" class="option-grid speed-grid" role="radiogroup" aria-label="재생 빠르기 선택"></div>
+          </div>
+
+          <div class="control-card control-card-wide">
+            <span class="control-label">반복 모드</span>
+            <div id="repeatModeButtons" class="option-grid repeat-grid" role="radiogroup" aria-label="반복 모드 선택">
+              <button type="button" class="option-btn" data-repeat-mode="none" aria-checked="true" role="radio">
+                반복 없음
+              </button>
+              <button type="button" class="option-btn" data-repeat-mode="all" aria-checked="false" role="radio">
+                전체 반복
+              </button>
+              <button type="button" class="option-btn" data-repeat-mode="section" aria-checked="false" role="radio">
+                구간 반복 (A–B)
+              </button>
+            </div>
+
+            <div id="sectionRepeatBar" class="section-repeat-bar">
+              <div class="range-selectors">
+                <label class="range-field">
+                  <span>시작(A)</span>
+                  <select id="repeatStartSelect"></select>
+                </label>
+                <span class="range-tilde">~</span>
+                <label class="range-field">
+                  <span>끝(B)</span>
+                  <select id="repeatEndSelect"></select>
+                </label>
+              </div>
+              <div class="range-quick-actions">
+                <button id="setStartCurrentBtn" type="button" class="btn btn-small btn-secondary">
+                  현재 문장을 A로
+                </button>
+                <button id="setEndCurrentBtn" type="button" class="btn btn-small btn-secondary">
+                  현재 문장을 B로
+                </button>
+              </div>
+              <p id="repeatSummary" class="helper-text"></p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Read-only Segmented Script -->
+        <div class="script-section">
+          <div class="script-header">
+            <h3>문서 내용 (읽기 전용)</h3>
+            <span class="helper-text">문장을 탭하면 해당 위치부터 재생됩니다.</span>
+          </div>
+          <ol id="segmentList" class="segment-list" aria-label="문서 문장 목록"></ol>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>

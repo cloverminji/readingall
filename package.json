@@ -1,0 +1,14 @@
+{
+  "name": "readingall",
+  "version": "1.0.0",
+  "description": "구글 Docs 링크 기반 오프라인 문서 읽어주기 웹서비스 (PRD v1 P0)",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test test/*.test.js"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}
